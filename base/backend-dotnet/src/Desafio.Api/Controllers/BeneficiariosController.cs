@@ -1,7 +1,8 @@
+using Desafio.Api.Api.Contratos;
+using Desafio.Api.Aplicacao;
 using Desafio.Api.Dominio;
 using Desafio.Api.Infraestrutura;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace Desafio.Api.Controllers;
 
@@ -11,11 +12,23 @@ namespace Desafio.Api.Controllers;
 public class BeneficiariosController : ControllerBase
 {
     private readonly AppDbContext _db;
+    private readonly BeneficiarioServico _servico;
 
-    public BeneficiariosController(AppDbContext db)
+    public BeneficiariosController(AppDbContext db, BeneficiarioServico servico)
     {
         _db = db;
+        _servico = servico;
     }
+
+    [HttpGet("{id:guid}")]
+    [ProducesResponseType<BeneficiarioResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ErroResponse>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Obter(Guid id, CancellationToken cancellationToken)
+    {
+        var beneficiario = await _servico.ObterAsync(id, cancellationToken);
+        return Ok(BeneficiarioResponse.De(beneficiario));
+    }
+
 
     [HttpPost]
     public async Task<IActionResult> Criar([FromBody] Beneficiario beneficiario)
@@ -42,6 +55,29 @@ public class BeneficiariosController : ControllerBase
     }
 
     [HttpGet]
+    [ProducesResponseType<BeneficiariosPaginaResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ErroResponse>(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Listar(
+        CancellationToken cancellationToken,
+        [FromQuery] int pagina = 1,
+        [FromQuery] int tamanho = 10,
+        [FromQuery] string? status = null,
+        [FromQuery(Name = "plano_id")] Guid? planoId = null)
+    {
+        var resultado = await _servico.ListarAsync(pagina, tamanho, status, planoId, cancellationToken);
+
+        return Ok(new BeneficiariosPaginaResponse(
+            resultado.Dados.Select(BeneficiarioResponse.De).ToList(),
+            resultado.Pagina,
+            resultado.Tamanho,
+            resultado.Total));
+    }
+
+    // Listagem original para estudo.
+    // O comentário original assume que todos os planos estão no contexto.
+    // FindAsync consulta o banco quando a chave ainda não está rastreada.
+    /*
+    [HttpGet]
     public async Task<IActionResult> Listar()
     {
         var lista = await _db.Beneficiarios.ToListAsync();
@@ -56,4 +92,5 @@ public class BeneficiariosController : ControllerBase
 
         return Ok(lista);
     }
+    */
 }
